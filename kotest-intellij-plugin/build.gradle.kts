@@ -122,7 +122,12 @@ val runWithK2Mode by intellijPlatformTesting.runIde.registering {
 intellijPlatform {
    buildSearchableOptions = false
    projectName = project.name
-   instrumentCode = true
+   // Disabled for the Gradle 10 Provider API preview distribution: the IntelliJ Platform plugin's
+   // bytecode instrumentation (com.intellij.ant.Javac2 -> FailSafeClassReader) calls the
+   // org.jetbrains.org.objectweb.asm.ClassReader(InputStream) constructor, which the ASM bundled in
+   // the preview distribution removed (NoSuchMethodError). This is a classpath/ASM-version infra
+   // incompatibility, not a Provider API change. Revert to true when migrating against a released Gradle.
+   instrumentCode = false
    pluginConfiguration {
       name = "kotest"
       id = "kotest-plugin-intellij"
