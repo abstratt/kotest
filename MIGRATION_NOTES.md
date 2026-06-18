@@ -21,9 +21,7 @@ hits are interface overrides of that JUnit Platform type, not Gradle accessors.
 ### `kotest-tests/kotest-tests-android-instrumentation/build.gradle.kts`
 - line 23: `excludes += "/META-INF/{...}"` is inside the Android `packaging { resources { ... } }` block — receiver is `com.android.build.api.dsl.ResourcesPackaging.excludes` (an AGP `MutableSet<String>`), not Gradle `JacocoTaskExtension.excludes`. False positive; `+=` also survives in `.kts` regardless. Left unchanged.
 
-## Category D — surviving `=` assignment in a `kotlin-dsl` module
-
-### `kotest-framework/kotest-framework-plugin-gradle/src/main/kotlin/io/kotest/framework/gradle/KotestPlugin.kt`
-Both sites assign `classpath` on a `JavaExec` subclass (`KotestJvmTask`/`KotestAndroidTask`, both `extends JavaExec()`). This module applies the `` `kotlin-dsl` `` plugin, so the assignment overload (`org.gradle.kotlin.dsl.assign`) is active in `src/main/kotlin` and rewrites `classpath = fc` to `getClasspath().setFrom(fc)` at compile time. Per the operator-overload rule the `=` form must be preserved, not converted to `.setFrom(...)`. Left unchanged.
-- line 286: `classpath = sourceSet.runtimeClasspath` (in `tasks.register(JVM_KOTEST_NAME, KotestJvmTask::class)`).
-- line 489: `classpath = runtimeWithTests` (in `tasks.register(kotestTaskName, KotestAndroidTask::class)`).
+> Note: the Category D `classpath = …` assignments in `KotestPlugin.kt` (originally logged here) were
+> resolved during task 08 — adding `import org.gradle.kotlin.dsl.assign` keeps the `=` form compiling
+> against the now-`ConfigurableFileCollection` property (a plain `.kt` file in a `kotlin-dsl` module does
+> not auto-import the overload, contrary to `.gradle.kts`). See the task-08 commit.

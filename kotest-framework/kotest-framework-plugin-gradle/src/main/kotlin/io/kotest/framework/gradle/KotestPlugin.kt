@@ -21,6 +21,7 @@ import org.gradle.api.tasks.StopExecutionException
 import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.api.tasks.testing.Test
 import org.gradle.testing.base.TestingExtension
+import org.gradle.kotlin.dsl.assign
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.get
 import org.gradle.kotlin.dsl.register
@@ -174,9 +175,11 @@ abstract class KotestPlugin : Plugin<Project> {
             setEnvVar(task, KOTEST_TRUNCATE_TEST_NAMES, "true")
          }
 
+         // includePatterns/commandLineIncludePatterns are now SetProperty<String>; resolve them
+         // inside this task action (doFirst) where the concrete Set value is needed.
          val includes = when (val f = task.filter) {
-            is DefaultTestFilter -> f.includePatterns + f.commandLineIncludePatterns
-            else -> f.includePatterns
+            is DefaultTestFilter -> f.includePatterns.get() + f.commandLineIncludePatterns.get()
+            else -> f.includePatterns.get()
          }
 
          logger.info("Include patterns set on test filter: $includes")
@@ -194,12 +197,13 @@ abstract class KotestPlugin : Plugin<Project> {
                // this does mean that you can't combine kotlin.test tests and Kotest tests and expect
                // to filter the kotlin.test ones
                logger.info("Cleaning test filter for task ${task.name} to avoid filtering Kotlin.test tests")
-               task.filter.excludePatterns.clear()
-               task.filter.includePatterns.clear()
+               // The pattern sets are now SetProperty<String> (no live-collection clear()); reset them to empty.
+               task.filter.excludePatterns.set(emptySet())
+               task.filter.includePatterns.set(emptySet())
                when (val filter = task.filter) {
-                  is DefaultTestFilter -> filter.commandLineIncludePatterns.clear()
+                  is DefaultTestFilter -> filter.commandLineIncludePatterns.set(emptySet())
                }
-               task.filter.isFailOnNoMatchingTests = false
+               task.filter.failOnNoMatchingTests = false
             }
          }
       }
@@ -286,7 +290,7 @@ abstract class KotestPlugin : Plugin<Project> {
          classpath = sourceSet.runtimeClasspath
 
          // we don't want to abort test runs when we have test failures for one target
-         isIgnoreExitValue = true
+         ignoreExitValue = true
 
          // we need this to scan for specs at runtime
          testSourceSetClasspath.set(sourceSet.runtimeClasspath)
@@ -489,7 +493,7 @@ abstract class KotestPlugin : Plugin<Project> {
                classpath = runtimeWithTests
 
                // we don't want to abort test runs when we have test failures for one target
-               isIgnoreExitValue = true
+               ignoreExitValue = true
 
                // for specs we only care about what's outputted by this compilation
                specsClasspath.set(compilation.output.allOutputs)
